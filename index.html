@@ -241,4 +241,25 @@ function sv(v){VOL=v/100;if(BG)BG.gain.value=VOL;if(VX.lim)VX.lim.threshold.valu
 function sm(m){VM=m;save('vm',m);if(ctx)vm(m);eqs()}
 function sp(n){EQ10=PR[n].slice();EQ10.forEach((v,i)=>{if(fl[i])fl[i].gain.value=v});save('eq10',EQ10);const r=[...document.querySelectorAll('#sc input[type=range]')];EQ10.forEach((v,i)=>{if(r[i+1])r[i+1].value=v});toast('Predefinição: '+n)}
 eqs=function(){const sl=EB.map((n,i)=>`<div style="width:30px;height:130px;position:relative"><input type="range" min="-12" max="12" step="1" value="${EQ10[i]}" oninput="se(${i},this.value)" aria-label="${n} Hz" style="position:absolute;left:-42px;top:51px;width:114px;transform:rotate(-90deg);margin:0"><div style="position:absolute;bottom:-20px;left:0;width:30px;text-align:center;font-size:10px;color:var(--t2)">${n}</div></div>`).join(''),ch=(on,fn,n)=>`<button class="chip" style="${on?'background:var(--ac);color:var(--bg)':''}" onclick="${fn}">${n}</button>`;sheet('Equalizador',[],`<div style="padding:0 4px 8px"><div style="font-size:12px;color:var(--t2);padding:4px">Volume: <b id="vl">${Math.round(VOL*100)}%</b></div><input type="range" min="0" max="500" step="5" value="${Math.round(VOL*100)}" oninput="sv(this.value)" aria-label="Volume"><div style="font-size:11px;color:var(--t2);padding:0 4px 12px">Acima de 200% pode distorcer e prejudicar o alto-falante e a audição.</div><div style="font-size:12px;color:var(--t2);padding:4px">Voz</div><div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 4px 12px">${['Normal','Sem voz','Só voz'].map((n,i)=>ch(VM===i,'sm('+i+')',n)).join('')}</div><div style="font-size:12px;color:var(--t2);padding:4px">Predefinições</div><div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 4px 12px">${Object.keys(PR).map(n=>ch(0,"sp('"+n+"')",n)).join('')}</div><div style="display:flex;justify-content:space-between;padding:8px 4px 32px">${sl}</div></div>`)};
+/* ===== v5: voz melhorada e volume sem distorção ===== */
+if(!CF.vk)CF.vk=.8;
+mkeq=function(){if(ctx)return;try{const c=ctx=new(window.AudioContext||window.webkitAudioContext)(),hub=c.createGain(),src=c.createMediaElementSource(A),fr=[31,62,125,250,500,1000,2000,4000,8000,16000],F=(t,f,q)=>{const b=c.createBiquadFilter();b.type=t;b.frequency.value=f;if(q)b.Q.value=q;return b},G=v=>{const g=c.createGain();g.gain.value=v;return g};
+VX.src=src;VX.hub=hub;
+fl=fr.map((f,i)=>{const b=c.createBiquadFilter();b.type=i===0?'lowshelf':i===9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.1;b.gain.value=EQ10[i];return b});
+hub.connect(fl[0]);for(let i=0;i<9;i++)fl[i].connect(fl[i+1]);
+BG=G(VOL);VX.pre=G(.2);
+const sat=c.createWaveShaper(),n=2048,cv=new Float32Array(n);for(let i=0;i<n;i++)cv[i]=Math.tanh(5*(i/(n-1)*2-1));sat.curve=cv;
+AN=c.createAnalyser();AN.fftSize=64;
+fl[9].connect(BG);VX.pre.connect(sat);sat.connect(AN);AN.connect(c.destination);vb();
+const s1=c.createChannelSplitter(2),m1=c.createChannelMerger(2),kL=G(-CF.vk),kR=G(-CF.vk),lp=F('lowpass',120,.7);
+s1.connect(m1,0,0);s1.connect(kR,1);kR.connect(m1,0,0);s1.connect(m1,1,1);s1.connect(kL,0);kL.connect(m1,0,1);m1.connect(hub);lp.connect(hub);
+VX.rm=[s1,lp];VX.k=[kL,kR];
+const s2=c.createChannelSplitter(2),sb=G(.7),h2=F('highpass',200,.7),l2=F('lowpass',5000,.7),m2=c.createChannelMerger(2);
+s2.connect(sb,0);s2.connect(sb,1);sb.connect(h2);h2.connect(l2);l2.connect(m2,0,0);l2.connect(m2,0,1);m2.connect(hub);
+VX.vo=[s2];
+vm(VM)}catch(e){ctx=null;fl=[]}};
+function vb(){if(!BG)return;try{BG.disconnect()}catch(e){}BG.connect(VOL>1?VX.pre:AN)}
+vm=function(m){const x=VX;try{x.src.disconnect()}catch(e){}x.hub.gain.value=m?.75:1;(m===1?x.rm:m===2?x.vo:[x.hub]).forEach(n=>x.src.connect(n))};
+sv=function(v){VOL=v/100;if(BG){BG.gain.value=VOL;vb()}save('vol',VOL);$('#vl').textContent=v+'%'};
+{const c1=cfg;cfg=function(){c1();const b=document.createElement('button');b.className='sb';b.textContent='Intensidade do "Sem voz": '+Math.round(CF.vk*100)+'%';SH.push(()=>{CF.vk=({.6:.8,.8:.95,.95:.6})[CF.vk]||.8;scf();if(VX.k)VX.k.forEach(g=>g.gain.value=-CF.vk);cfg()});b.setAttribute('onclick','cs();SH['+(SH.length-1)+']()');$('#sc').insertBefore(b,$('#sc').children[1])}}
 </script></body></html>
